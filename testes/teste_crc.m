@@ -29,7 +29,8 @@ rng(1);
 
 %% 0) Consistencia com o transmissor e quadro sem erro
 fprintf('===== 0) Quadro sem erros =====\n');
-[~, ~, quadro_tx] = transmissor(msg, 100, 2000, 8000);
+[~, ~, fluxos_tx] = transmissor({msg}, 100, 2000, 8000);
+quadro_tx = fluxos_tx{1};   % fluxo com CRC, antes do Hamming
 [~, err] = crc_check(quadro);
 fprintf('Quadro (%d bits): %s\n', N, sprintf('%d', quadro));
 fprintf('Igual ao quadro do transmissor: %d | CRC: %s\n', ...

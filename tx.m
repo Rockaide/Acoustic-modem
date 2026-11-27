@@ -1,8 +1,5 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-msg = "OLA"; % mensagem (dados)
-RB = 100; % taxa de bits (bps)
-Fp = 2000; % frequencia da portadora
-Fa = 8000; % frequencia ou taxa de amostragem
+parametros; % MODO, msg, RB, Fp, Fa (ver parametros.m)
 
 OCTAVE = exist('OCTAVE_VERSION', 'builtin') ~= 0; % 1 no Octave, 0 no MATLAB
 
@@ -10,10 +7,10 @@ if OCTAVE == 1
   pkg load signal;
 end
 
-[ytx,bits] = transmissor(msg, RB, Fp, Fa);
+ytx = transmissor(msg, RB, Fp, Fa, MODO);
 
-disp(['Tamanho do quadro: ' num2str(length(bits)) ' bits'])
-disp(['Tamanho do sinal: ' num2str(length(ytx)) ' amostras'])
+disp(['Tamanho do sinal: ' num2str(length(ytx)) ' amostras (' ...
+      num2str(length(ytx)/Fa, '%.2f') ' s)'])
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Transmissao do sinal usando a placa de som        %

@@ -1,153 +1,80 @@
-function [x,l,quadro,err_crc] = receptor_2(yrx, TB, Fp, Fa)
+function [txt,err_crc,fluxos,cod,n_corr] = receptor_2(yrx, TB, Fp, Fa, modo, n_fluxos)
 %%%%%%%%%%%%%%%%%%%%%%  Entrada do receptor   %%%%%%%%%%%%%%%%
-%   yrx -- sinal de audio capturado
-%   TB  -- Taxa de bits
-%   Fp  -- Frequencia da portadora
-%   Fa  -- Frequencia de amostragem da placa de som
+%   yrx      -- sinal de audio capturado
+%   TB       -- Taxa de bits
+%   Fp       -- Frequencia da portadora. TDM: uma portadora.
+%               FDM: uma portadora por fluxo, na mesma ordem do transmissor
+%   Fa       -- Frequencia de amostragem da placa de som
+%   modo     -- (opcional) 'TDM' (padrao) ou 'FDM'
+%   n_fluxos -- (opcional, so TDM) numero de fluxos; padrao 2. No FDM e'
+%               o numero de portadoras.
 %%%%%%%%%%%%%%%%%%%%%%  Saida do receptor   %%%%%%%%%%%%%%%%%%%%
-%   x       -- Bits da mensagem (sem tamanho e sem CRC)
-%   l       -- Tamanho da mensagem em bytes
-%   quadro  -- Bits recebidos apos o SFD (tamanho | dados | CRC)
-%   err_crc -- 1 se o CRC acusou erro, 0 se conferiu
+%   txt     -- cell array com o texto recuperado de cada fluxo
+%   err_crc -- vetor: 1 se o fluxo foi rejeitado pelo CRC, 0 se conferiu
+%   fluxos  -- cell array com os bits de cada fluxo apos a correcao do
+%              Hamming (tamanho | dados | CRC)
+%   cod     -- cell array com os bits de cada fluxo antes da correcao (o
+%              que chegou do canal; pode ter bits sobrando no final)
+%   n_corr  -- vetor: palavras corrigidas pelo Hamming em cada fluxo
+%
+% Ordem das operacoes (inversa a do transmissor):
+%   TDM: demodulador (uma portadora) -> DEMUX (slots no tempo)
+%   FDM: demodulador em cada portadora Fp(k), sobre o mesmo sinal
+%   por fluxo: Hamming (corrige) -> CRC (aceita/rejeita)
+%   demodulador: Costas -> demodulacao -> passa-baixas -> sincronismo de
+%                simbolo -> decisao -> SFD (ver demodulador.m)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Exemplo de uso
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % TB = 100;
-% Fp = 2000;
 % Fa = 8000;
 % y = record(10,Fa); % grava 10s de audio
-% sinal_recebido = receptor(y,TB, Fp, Fa)
+% txt = receptor_2(y, TB, 2000, Fa, 'TDM', 2)
+% txt = receptor_2(y, TB, [1500 2500], Fa, 'FDM')
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%% Pacotes de software
-OCTAVE = exist('OCTAVE_VERSION', 'builtin') ~= 0; % 1 no Octave, 0 no MATLAB
-if OCTAVE == 1
-pkg load signal;
-pkg load communications;
+if nargin < 5
+    modo = 'TDM';
 end
 
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%      Sincronizacao com Costas Loop   	    %
-% https://en.wikipedia.org/wiki/Costas_loop %
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-y = yrx;							% sinal a ser sincronizado
-t = (0:length(y) - 1)/Fa;           % instantes de amostragem
-fle=64;                             % ordem do filtro
-h=fir1(fle,0.001);                  % LPF design
-mu=0.03;                            % Tamanho do passo do algoritmo
-theta=zeros(1,length(t));           % Inicializar vetor de estimativa
-theta(1) = 0;                       % fase inicial
-zs=zeros(1,fle+1);zc=zeros(1,fle+1);% buffers para LPFs
-for k=1:length(t)-1
-  zs=[zs(2:fle+1), 2*y(k)*sin(2*pi*Fp*t(k)+theta(k))];
-  zc=[zc(2:fle+1), 2*y(k)*cos(2*pi*Fp*t(k)+theta(k))];
-% nova saida dos filtros
-  lpfs=fliplr(h)*zs';
-
-  lpfc=fliplr(h)*zc';
-  theta(k+1)=theta(k)-mu*lpfs*lpfc; % Atualizacao do algoritmo
-end
-
-
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%               Demodulacao                      %
+%   Demodulacao e demultiplexacao                %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-y = y.*cos(2*pi*Fp*t + theta)';
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%      Sincronizacao de simbolo                               %
-% ref: https://paginas.fe.up.pt/~sam/textos/Sincronizacao.pdf %
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-yf = y;
-st = ceil((Fa/TB)); t = st;         % Instante de amostragem
-d = 1;                              % cedo e tarde
-err = 0.01;                         % erro permitido
-si = ones(1,ceil(length(yf)/(st-1)));% indice de amostragem
-for ix = 1:length(si)
-    dif=abs(yf(t-d))-abs(yf(t+d));
-    if dif > err
-        t = t - 1;
-    elseif dif < -err
-        t = t + 1;
+switch upper(modo)
+case 'TDM'   % uma portadora; os fluxos se alternam em slots de 7 bits
+    if nargin < 6
+        n_fluxos = 2;
     end
-    si(ix) = t;
-    t = t + st;
-    if t > length(yf) - st + 1, break, end
-end
-si = si(~(si > length(yf)));
-y = yf(si);
-
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%      Decodificacao                              %
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-x = y > 0;
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%     Sincronizacao do quadro                      %
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-SFD = [1 1 0 0 1 1 1 0 0 0 1 1 1 1 0 0 0 0 1 1 1 0 0 0 1 1 0 0 1 0 1 0];
-xc = xcorr(SFD*2 -1,double(x)*2 - 1);
-[a,b] = max(abs(xc));
-if a < length(SFD)*0.9
-  disp('Muitos erros para decodificar os dados');
-end
-if xc(b) < 0
-    x = ~x;
+    x = demodulador(yrx, TB, Fp(1), Fa);
+    cod = tdm_demux(x, n_fluxos);
+case 'FDM'   % uma portadora por fluxo; cada uma e' demodulada separadamente
+    n_fluxos = numel(Fp);
+    cod = cell(1, n_fluxos);
+    for k = 1:n_fluxos
+        cod{k} = demodulador(yrx, TB, Fp(k), Fa);
+    end
+otherwise
+    error('receptor_2: modo deve ser ''TDM'' ou ''FDM''');
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%   Remover cabecalho SFD                        %
+%   Por fluxo: Hamming (correcao) -> CRC         %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-b = length(x) - b + length(SFD);
-x = x(b+1:end);
-
-if length(x) < 8
-    disp('Erro: Pacote recebido é muito pequeno.');
-    quadro = double(x(:))'; err_crc = 1;
-    x = []; l = 0;
-    return;
+txt = cell(1, n_fluxos);
+fluxos = cell(1, n_fluxos);
+err_crc = ones(1, n_fluxos);
+n_corr = zeros(1, n_fluxos);
+for k = 1:n_fluxos
+    [txt{k}, err_crc(k), n_corr(k), fluxos{k}] = decodifica_fluxo(cod{k});
+    if err_crc(k)
+        disp(['Fluxo ' num2str(k) ': REJEITADO pelo CRC (Hamming corrigiu ' ...
+              num2str(n_corr(k)) ' palavras, mas restaram erros).']);
+    else
+        disp(['Fluxo ' num2str(k) ': CRC OK (Hamming corrigiu ' ...
+              num2str(n_corr(k)) ' palavras).']);
+    end
 end
 
-% Lê o primeiro byte, que indica o número de bytes da mensagem (l)
-l = bi2de(x(1:8)'); 
-
-% O pacote esperado agora possui: 
-% 8 bits (tamanho) + (l * 8) bits (mensagem) + 16 bits (CRC)
-total_bits = (l + 1)*8 + 16; 
-
-if length(x) < total_bits
-    disp('Aviso: Quadro truncado (faltam bits para completar a mensagem e o CRC).');
-    rx_frame = x(1:end); % Tenta prosseguir com o que foi recebido
-else
-    rx_frame = x(1:total_bits); % Pega exatamente o pacote fechado
 end
-
-quadro = double(rx_frame(:))';
-
-% --- VERIFICAÇÃO DO CRC ---
-% Mesmo polinômio do transmissor (ver crc_gen.m)
-[dados_sem_crc, err_crc] = crc_check(quadro);
-
-% Alerta de erro
-if err_crc
-    disp('ALERTA: Erro de CRC! A mensagem foi corrompida durante a transmissão.');
-else
-    disp('CRC OK: Mensagem recebida com integridade.');
-end
-
-% O vetor dados_sem_crc contém [Tamanho(8 bits) | Mensagem (l*8 bits)]
-% Retorna apenas os bits da mensagem (ignorando o primeiro byte de tamanho)
-if length(dados_sem_crc) >= 9
-    x = dados_sem_crc(9:end); 
-else
-    x = [];
-end
-
-%l = bi2de(x(1:8)'); % primeiro byte eh o numero de bytes da mensagem
-%x = x(9:min(end,(l+1)*8)); % retorna a mensagem recebida
