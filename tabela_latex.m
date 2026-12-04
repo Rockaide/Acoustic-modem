@@ -65,7 +65,7 @@ end
 % resumo: uma linha por item (cabe na largura da pagina)
 resumo = {'BER do canal', strrep(sprintf('%.4f', r.canal/r.n), '.', ',');
           'Hamming (7,4)', corr;
-          'Erros restantes', sprintf('%d', r.restam);
+          'Erros restantes (bits do canal)', sprintf('%d', r.restam);
           'CRC-16 (texto recebido)', sprintf('%s (\\texttt{"%s"})', crc, escapa(txt_rx))};
 for c = 1:size(resumo, 1)
   L{end+1} = sprintf('\\textbf{%s} & \\multicolumn{3}{c|}{%s} \\\\ \\hline', resumo{c, :});

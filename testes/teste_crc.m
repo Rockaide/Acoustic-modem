@@ -5,7 +5,7 @@
 %  forma controlada, invertendo bits escolhidos, para que o resultado seja
 %  reproduzivel.
 %
-%  Quadro de teste: [tamanho | "OLA" | CRC] = 48 bits, o mesmo do
+%  Quadro de teste: [tamanho | "ORA BOLAS" | CRC] = 96 bits, no formato do
 %  transmissor (comparado com transmissor.m no item 0).
 %
 %  0) Quadro gerado aqui == quadro do transmissor; sem erro -> CRC OK
