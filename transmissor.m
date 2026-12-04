@@ -50,7 +50,10 @@ n_fluxos = numel(msg);
 cod = cell(1, n_fluxos);
 fluxos = cell(1, n_fluxos);
 for k = 1:n_fluxos
+fprintf('-> Fluxo %d "%s": aplicando CRC-16 e Hamming (7,4)...\n', k, msg{k});
 [cod{k}, fluxos{k}] = codifica_fluxo(msg{k});   % ver codifica_fluxo.m
+fprintf('   %d bits de dados -> %d bits com CRC -> %d bits com Hamming\n', ...
+        numel(fluxos{k}) - 16, numel(fluxos{k}), numel(cod{k}));
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -58,19 +61,20 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 switch upper(modo)
 case 'TDM'   % divisao no tempo: slots de 7 bits, uma portadora
+  fprintf('-> Multiplexando no tempo (TDM, slots de 7 bits) e modulando...\n');
   [y, quadro] = modulador(tdm_mux(cod), RB, Fp(1), Fa);
-  disp(['TDM: quadro de ' num2str(length(quadro)) ' simbolos na portadora de ' ...
-        num2str(Fp(1)) ' Hz'])
+  fprintf('   TDM: quadro de %d simbolos na portadora de %d Hz\n', length(quadro), Fp(1));
 case 'FDM'   % divisao na frequencia: uma portadora por fluxo, ao mesmo tempo
   if numel(Fp) < n_fluxos
     error('transmissor: o FDM precisa de uma portadora por fluxo');
   end
   sinais = cell(1, n_fluxos);
   for k = 1:n_fluxos
+    fprintf('-> Modulando o fluxo %d na portadora de %d Hz (FDM)...\n', k, Fp(k));
     [sinais{k}, quadro] = modulador(cod{k}, RB, Fp(k), Fa);
-    disp(['FDM: fluxo ' num2str(k) ', quadro de ' num2str(length(quadro)) ...
-          ' simbolos na portadora de ' num2str(Fp(k)) ' Hz'])
+    fprintf('   quadro de %d simbolos\n', length(quadro));
   end
+  fprintf('-> Somando as portadoras...\n');
   % soma dos sinais (o mais curto e' completado com silencio); cada fluxo
   % fica com 1/N da amplitude para a soma ter a mesma escala do TDM
   y = zeros(1, max(cellfun(@numel, sinais)));

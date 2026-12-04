@@ -28,6 +28,7 @@ end
 %      Sincronizacao com Costas Loop   	    %
 % https://en.wikipedia.org/wiki/Costas_loop %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+fprintf('   sincronizando a fase da portadora (laco de Costas)...\n');
 y = yrx(:);							% sinal a ser sincronizado
 t = (0:length(y) - 1)/Fa;           % instantes de amostragem
 fle=64;                             % ordem do filtro
@@ -59,6 +60,7 @@ end
 %               Demodulacao                      %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+fprintf('   demodulando e filtrando (passa-baixas)...\n');
 y = 2*y.*cos(2*pi*Fp*t + theta)';
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -74,6 +76,7 @@ y = filtfilt(h_lpf, 1, y);
 %      Sincronizacao de simbolo                               %
 % ref: https://paginas.fe.up.pt/~sam/textos/Sincronizacao.pdf %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+fprintf('   sincronismo de simbolo (cedo-tarde)...\n');
 yf = y;
 st = ceil((Fa/TB));                 % amostras por simbolo
 d = 1;                              % cedo e tarde
@@ -109,6 +112,7 @@ y = yf(si);
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %      Decodificacao                              %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+fprintf('   decidindo os bits e procurando o SFD (inicio do quadro)...\n');
 x = y > 0;
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -122,7 +126,9 @@ if a < length(SFD)*0.9
 end
 if xc(b) < 0
     x = ~x;
+    fprintf('   fase invertida em 180 graus: bits invertidos de volta\n');
 end
+fprintf('   SFD encontrado (correlacao %d de %d)\n', round(a), length(SFD));
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %   Remover cabecalho SFD                        %

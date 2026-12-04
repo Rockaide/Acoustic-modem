@@ -47,12 +47,15 @@ case 'TDM'   % uma portadora; os fluxos se alternam em slots de 7 bits
     if nargin < 6
         n_fluxos = 2;
     end
+    fprintf('-> Demodulando a portadora de %d Hz (TDM)...\n', Fp(1));
     x = demodulador(yrx, TB, Fp(1), Fa);
+    fprintf('-> Demultiplexando o quadro TDM em %d fluxos (slots de 7 bits)...\n', n_fluxos);
     cod = tdm_demux(x, n_fluxos);
 case 'FDM'   % uma portadora por fluxo; cada uma e' demodulada separadamente
     n_fluxos = numel(Fp);
     cod = cell(1, n_fluxos);
     for k = 1:n_fluxos
+        fprintf('-> Demodulando o fluxo %d na portadora de %d Hz (FDM)...\n', k, Fp(k));
         cod{k} = demodulador(yrx, TB, Fp(k), Fa);
     end
 otherwise
@@ -67,13 +70,14 @@ fluxos = cell(1, n_fluxos);
 err_crc = ones(1, n_fluxos);
 n_corr = zeros(1, n_fluxos);
 for k = 1:n_fluxos
+    fprintf('-> Fluxo %d: aplicando Hamming (7,4) e verificando o CRC-16...\n', k);
     [txt{k}, err_crc(k), n_corr(k), fluxos{k}] = decodifica_fluxo(cod{k});
+    % cada palavra corrigida = 1 bit invertido pelo Hamming
+    fprintf('   Hamming inverteu %d bits (1 em cada palavra corrigida)\n', n_corr(k));
     if err_crc(k)
-        disp(['Fluxo ' num2str(k) ': REJEITADO pelo CRC (Hamming corrigiu ' ...
-              num2str(n_corr(k)) ' palavras, mas restaram erros).']);
+        fprintf('   CRC: REJEITADO (restaram erros depois do Hamming)\n');
     else
-        disp(['Fluxo ' num2str(k) ': CRC OK (Hamming corrigiu ' ...
-              num2str(n_corr(k)) ' palavras).']);
+        fprintf('   CRC: OK\n');
     end
 end
 
