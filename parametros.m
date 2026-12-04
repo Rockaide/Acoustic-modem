@@ -13,13 +13,13 @@ if ~any(strcmp(MODO, {'TDM', 'FDM'}))
     error('parametros: MODO deve ser ''TDM'' ou ''FDM'' (recebido ''%s'')', MODO);
 end
 
-msg = {'MUITAS UNIDADES', 'DE SEXO'};      % um texto por fluxo
+msg = {'OLA', 'UFSM'};      % um texto por fluxo
 RB = 100;                   % taxa de bits (bps), por fluxo no FDM
 Fa = 8000;                  % frequencia ou taxa de amostragem
 
 if strcmp(MODO, 'TDM')
     Fp = 2000;              % uma portadora para o quadro TDM
 else
-    Fp = [4500 6500];       % uma portadora por fluxo; cada fluxo ocupa
+    Fp = [1500 2500];       % uma portadora por fluxo; cada fluxo ocupa
                             % (1+r)*RB = 150 Hz em torno da sua portadora
 end

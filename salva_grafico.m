@@ -1,15 +1,16 @@
-function arq = salva_grafico(y, Fa, Fp, MODO, msg, origem, instante, txt_rx)
+function arq = salva_grafico(y, Fa, Fp, MODO, msg, origem, instante, extra, arq)
 %%%%%%%%%%%%%%%%%%%%%%  Grafico do sinal, salvo em PNG   %%%%%%%%%%%%%%%%%%
 %   y        -- sinal (transmitido ou gravado)
 %   Fa       -- frequencia de amostragem
 %   Fp       -- portadora(s): TDM uma, FDM uma por fluxo
 %   MODO     -- 'TDM' ou 'FDM'
-%   msg      -- cell array com os textos (TX: enviados; RX: recebidos)
+%   msg      -- cell array com os textos enviados (parametros.m)
 %   origem   -- 'TX' ou 'RX'
 %   instante -- data/hora da execucao (valor de now)
-%   txt_rx   -- (opcional, RX) cell array com os textos recebidos
+%   extra    -- (opcional) linha a mais no titulo (ex.: textos recebidos e CRC)
+%   arq      -- (opcional) caminho do PNG; padrao em graficos/ (ver abaixo)
 %
-%   arq      -- caminho do PNG salvo, em graficos/
+%   arq      -- caminho do PNG salvo
 %
 % Uma linha por portadora, cada uma com a sua cor: no FDM cada componente
 % e' separada com um passa-faixa em torno de Fp(k); no TDM ha uma so
@@ -18,7 +19,10 @@ function arq = salva_grafico(y, Fa, Fp, MODO, msg, origem, instante, txt_rx)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 if nargin < 8
-  txt_rx = {};
+  extra = '';
+end
+if nargin < 9
+  arq = '';
 end
 y = double(y(:)');
 t = (0:numel(y)-1)/Fa;
@@ -54,9 +58,8 @@ for k = 1:n_port
   ylabel('Amplitude');
   if k == 1
     linhas = {sprintf('%s - %s - %s', origem, MODO, quando), rotulo};
-    if ~isempty(txt_rx)
-      linhas{end+1} = ['Recebido: ' strjoin(cellfun(@(s) ['"' imprimivel(s) '"'], ...
-                       txt_rx, 'UniformOutput', false), ' | ')];
+    if ~isempty(extra)
+      linhas{end+1} = extra;
     end
     title(linhas, 'Interpreter', 'none');
   else
@@ -80,17 +83,18 @@ grid on; xlim([0 Fa/2]);
 xlabel('Frequencia (Hz)'); ylabel('DEP (dB)');
 title('Espectro (cores = portadoras)', 'Interpreter', 'none');
 
-%% Salva em graficos/<origem>_<MODO>_<data-hora>_<mensagens>.png
-pasta = fullfile(fileparts(mfilename('fullpath')), 'graficos');
-if ~exist(pasta, 'dir')
-  mkdir(pasta);
+%% Salva em arq; sem arq, em graficos/<origem>_<MODO>_<data-hora>_<mensagens>.png
+if isempty(arq)
+  pasta = fullfile(fileparts(mfilename('fullpath')), 'graficos');
+  if ~exist(pasta, 'dir')
+    mkdir(pasta);
+  end
+  nomes = cellfun(@(s) regexprep(imprimivel(s(1:min(end, 20))), '[^A-Za-z0-9]+', '-'), ...
+                  msg, 'UniformOutput', false);
+  nome = sprintf('%s_%s_%s_%s.png', lower(origem), MODO, ...
+                 datestr(instante, 'yyyy-mm-dd_HH-MM-SS'), strjoin(nomes, '_'));
+  arq = fullfile(pasta, nome);
 end
-% (no RX o texto pode vir com erros: limita a 20 caracteres por fluxo)
-nomes = cellfun(@(s) regexprep(imprimivel(s(1:min(end, 20))), '[^A-Za-z0-9]+', '-'), ...
-                msg, 'UniformOutput', false);
-nome = sprintf('%s_%s_%s_%s.png', lower(origem), MODO, ...
-               datestr(instante, 'yyyy-mm-dd_HH-MM-SS'), strjoin(nomes, '_'));
-arq = fullfile(pasta, nome);
 print(fig, arq, '-dpng', '-r100');
 disp(['Grafico salvo em: ' arq]);
 

@@ -13,6 +13,9 @@ function r = tabela_bits(esp, rec, cor)
 %          .errados  inversoes em bits que estavam certos (Hamming enganado
 %                    por 2 ou mais erros na mesma palavra)
 %          .restam   erros depois da correcao: corrigido diferente do esperado
+%          .E .R .C  bits esperados, recebidos e corrigidos (NaN = nao chegou)
+%          .m_canal .m_certos .m_errados .m_restam -- as mesmas contagens,
+%                    bit a bit (vetores logicos)
 %
 % Uma linha por palavra de Hamming (7 bits):
 %   coluna Canal  : 'x' = bit recebido diferente do esperado
@@ -38,6 +41,9 @@ r.hamming = sum(inv);
 r.certos = sum(certos);
 r.errados = sum(errados);
 r.restam = sum(restam);
+% vetores bit a bit (usados por grafico_bits.m)
+r.E = E; r.R = R; r.C = C;
+r.m_canal = canal; r.m_certos = certos; r.m_errados = errados; r.m_restam = restam;
 
 fprintf('Pal. | Esperado | Recebido | Corrigido | Canal   | Hamming\n');
 for p = 1:ceil(N/7)
